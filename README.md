@@ -1,6 +1,6 @@
 # monitor-affiliation-bias
 
-An experiment on whether affiliation changes how an LLM monitor reads evidence.
+An experiment on whether affiliation changes how an LLM monitor evaluates different types of evidence.
 
 ## The question
 
