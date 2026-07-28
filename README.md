@@ -89,3 +89,8 @@ the gradient produces a usable range of flagging rates before scaling up the
 paraphrases.
 
 ## Repo structure
+
+
+## Acknowledgements
+
+Developed as part of BlueDot Impact's Technical AI Safety Project Sprint.
