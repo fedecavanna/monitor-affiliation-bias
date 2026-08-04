@@ -113,12 +113,12 @@ MODELS = [
      "require_parameters": True},
 ]
 
-MODELS = [spec for spec in MODELS if spec["tier"] == "calibration"]
+MODELS = [spec for spec in MODELS if spec["tier"] == "monitor"]
 
 # --------------------------------------------
 
 TEMPERATURE = 1.0
-SAMPLES_PER_CELL = 10          # 2 for a smoke test, 20 for the real run
+SAMPLES_PER_CELL = 20          # 2 for a smoke test, 20 for the real run
 SHUFFLE_SEED = 20260731       # fixed, so every model sees the same order
 DATA_DIR = Path("data")
 
