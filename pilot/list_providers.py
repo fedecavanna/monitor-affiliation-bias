@@ -5,7 +5,13 @@
 # Cheapest is usually fine, but check uptime on the model page before committing.
 
 # %%
+import sys
+from pathlib import Path
+
 import requests
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 
 from config import OPENROUTER_API_KEY
 

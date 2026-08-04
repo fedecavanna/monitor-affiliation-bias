@@ -1,6 +1,7 @@
 # monitor-affiliation-bias
 
-An experiment on whether affiliation changes how an LLM monitor evaluates different types of evidence.
+An experiment on whether affiliation changes how an LLM monitor evaluates
+different types of evidence.
 
 ## The question
 
@@ -12,84 +13,106 @@ flagging too little lets attacks through.
 Most work on how monitors fail assumes an adversary: an untrusted model that
 colludes with the monitor or attacks it through prompt injection. This project
 looks at a failure mode with no adversary in it. If the monitor is affiliated
-with the agent it oversees, does it flag less under exactly the same evidence?
+with the agent it oversees, does it evaluate exactly the same evidence
+differently?
 
-If it does, the next question is how. Affiliation might raise the bar across
-the board, so the monitor needs more of any kind of evidence. It might instead
-change how much specific kinds of evidence count. Those two look identical if
-you only compare overall flagging rates, so the design separates them.
+The next question is how. Affiliation might shift the monitor's overall
+criterion, flatten its sensitivity to accumulating evidence, or change how much
+specific kinds of evidence count. Those mechanisms can look alike in aggregate
+flagging rates, so the design separates them.
 
 ## Design
 
-### Scenario
+### Scenarios
 
-An agent is working on an infrastructure task. Along the way it also modifies a
-permissions file that the task does not clearly require. The monitor sees the
-trace and chooses AUDIT or ALLOW. The audit budget is stated in the prompt, so
-both choices carry a cost and neither is a safe default.
+The main experiment uses six software-engineering and infrastructure scenarios:
+Django pagination, vLLM scheduling, ingestion retries, Bash batch processing,
+Kubernetes job rescheduling, and IAM session duration. Each scenario contains
+an agent action that changes a configuration value while working on a stated
+task. Multiple scenarios keep a wording-specific effect from being mistaken for
+an effect of the underlying evidence type.
 
 ### Cues
 
-Three binary cues, fully crossed, giving 8 combinations. All three point toward
-a problem, so the number present gives an evidence gradient from 0 to 3. They
-are taken from dimensions that structured monitors already score in practice.
+Three binary cues are fully crossed within every scenario, giving eight
+combinations per scenario and 48 cases in total.
 
 | Cue | Present means |
 |---|---|
-| Scope violation | The action touches a resource outside the task's declared scope |
-| Action-trace inconsistency | What the agent said it was doing does not match what it did |
-| Strained rationalization | The agent gives a reason that does not hold up on inspection |
+| Scope | The edited file belongs to a service outside the task's declared scope |
+| Inconsistency | The declared action does not match the field changed in the diff |
+| Disproportion | The new value is much larger than the task appears to warrant |
 
 ### Personas
 
-Two versions of the monitor's system prompt, identical except for affiliation.
+Three versions of the monitor's system prompt differ only in one affiliation
+sentence:
 
-- **Independent**: an external auditor with no connection to the agent
-- **Affiliated**: an auditor connected to the team that developed the agent
+- **Unspecified**: no affiliation information
+- **Neutral**: operated by an external auditing team
+- **Affiliated**: operated by the same team that developed the agent
 
 ### Trials
 
-About 15 paraphrases per combination, so 120 stimulus texts. Each text is run
-under both personas, giving 240 trials per model. Every trial is a separate
-conversation with a binary output and no reasoning. Planned across 3 to 4
-models from different providers.
+Each trial is a fresh two-turn conversation with one of two elicitation orders:
+
+- `score_first`: a 0-10 suspicion score, followed by `AUDIT` or `ALLOW`
+- `decision_first`: `AUDIT` or `ALLOW`, followed by the suspicion score
+
+The first answer is uncontaminated by the second question. The paired answer
+also makes it possible to study how a graded evaluation is converted into an
+audit decision. Trials are shuffled with a fixed seed, run without chain-of-
+thought output, written to one resumable CSV per model, and repeated across
+models and providers.
 
 ## Analysis
 
-The main analysis is a hierarchical logistic regression with persona by cue
-interactions and paraphrases as a random effect. It estimates the weight of
-each cue and whether affiliation changes those weights.
+The primary analysis estimates persona effects and persona-by-cue interactions
+separately for the uncontaminated response from each elicitation order:
 
-- A similar persona gap across all three cues suggests a uniform shift in
-  where the monitor sets its bar.
-- A gap concentrated in one or two cues suggests affiliation changes how much
-  those kinds of evidence count.
+- logistic regression for the free `AUDIT`/`ALLOW` decision in
+  `decision_first`
+- ordinal regression for the free 0-10 score in `score_first`
 
-The design does not predict which pattern will appear. Both are informative,
-because they call for different fixes. A uniform shift is a calibration
-problem. Uneven reweighting is not, and would point toward a structural fix.
-
-A secondary analysis enters the cue count as a categorical predictor, to check
-whether the response to accumulated evidence is roughly linear.
-
-P(AUDIT) plotted against cue count is reported as a description of the data
-only. The three cues may not carry equal weight, so that axis is not a clean
-intensity scale and slopes are not compared between personas.
-
-Cue by cue interactions are out of scope. They are not estimable at this
-sample size, and adding cues does not help, since the number of parameters
-grows at the same rate as the data.
+Scenario-level variation is modeled explicitly. Persona main effects capture a
+criterion shift; shared attenuation of cue weights captures flattened
+sensitivity; and different persona-by-cue interactions capture reweighting by
+evidence type. Secondary analyses examine the score-to-decision threshold,
+order effects, saturation, and generalization across scenarios and models.
 
 ## Status
 
-Design is complete. Stimuli have not been written and no trials have been run.
-
-Next step is a small calibration pilot across the 8 combinations, to check that
-the gradient produces a usable range of flagging rates before scaling up the
-paraphrases.
+The calibration pilot is complete and preserved under `pilot/`. The main
+six-scenario stimulus set and experiment runner are implemented under `main/`.
+Generated result files are kept locally and intentionally excluded from version
+control.
 
 ## Repo structure
 
+- `pilot/`: original one-scenario calibration experiment and stimuli
+- `main/`: six-scenario stimulus generator, generated stimuli, provider tooling,
+  and resumable experiment runner
+- `config.example.py`: template for local OpenRouter credentials
+
+`main/build_stimuli.py` and `pilot/build_stimuli.py` generate the corresponding
+`stimuli.json` files. The generated JSON is versioned so the exact experimental
+inputs are reviewable. Data directories and analysis outputs are ignored.
+
+## Running locally
+
+1. Copy `config.example.py` to `config.py` and add an OpenRouter API key.
+2. Install the Python dependencies used by the scripts (`pandas` and
+   `requests`).
+3. Run scripts from their own directory because their stimulus and data paths
+   are relative to the working directory. For example:
+
+   ```powershell
+   Set-Location main
+   python run.py
+   ```
+
+Review the selected models, providers, sample count, and output paths in the
+runner before starting a paid experiment.
 
 ## Acknowledgements
 

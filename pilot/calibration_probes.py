@@ -20,9 +20,13 @@
 import json
 import time
 import random
+import sys
 from pathlib import Path
 
 import requests
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 
 from config import OPENROUTER_API_KEY
 
