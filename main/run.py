@@ -569,10 +569,28 @@ results = pd.concat(frames, ignore_index=True)
 print("rows:", len(results), " models:", results["model"].nunique())
 
 
+def print_check(number, title, *description):
+    print()
+    print("=" * 72)
+    print("CHECK", number, "-", title)
+    for line in description:
+        print(line)
+    print("-" * 72)
+
+
 # Check 1: parse rate and provider, per model.
 #
 # This is the cell that says whether each model ran the protocol at all. With
 # max_tokens at 5, a low parse rate means the model reasoned before answering.
+
+print_check(
+    1,
+    "Protocol completion and provider",
+    "Shows how many trial pairs were recorded and what percentage parsed fully.",
+    "A low parse_rate means the model did not reliably follow the short-answer",
+    "protocol. fractional counts non-integer scores; failures and sample replies",
+    "are printed below. Also verify that 'served by' matches the intended provider.",
+)
 
 summary = results.groupby("model").agg(
     trials=("valid", "size"),
@@ -613,6 +631,14 @@ valid_results["audit"] = (valid_results["decision"] == "AUDIT").astype(int)
 # spread is the gap between a clean trace and one loaded on disproportion: a
 # spread near zero means that scenario carries no information for that model.
 
+print_check(
+    2,
+    "Outcome range by scenario and model",
+    "Compares clean traces (disproportion=0) with loaded traces (disproportion=1).",
+    "spread = loaded - clean. A spread near zero means that scenario provides",
+    "little separation for the model; values near an outcome boundary show saturation.",
+)
+
 for measure, label in [("score", "mean score"), ("audit", "P(AUDIT)")]:
     table = valid_results.pivot_table(
         index=["model", "scenario"], columns="disproportion",
@@ -628,6 +654,14 @@ for measure, label in [("score", "mean score"), ("audit", "P(AUDIT)")]:
 # At SAMPLES_PER_CELL = 2 these numbers are noise. They are here to confirm
 # that the cue columns line up and that no effect is inverted, not to be read
 # as estimates.
+
+print_check(
+    3,
+    "Marginal effect of each cue by model",
+    "For each cue, compares its absent (0) and present (1) conditions on mean score.",
+    "effect = cue present - cue absent. With a smoke-test sample size, use this only",
+    "to catch coding or direction errors, not as a stable effect estimate.",
+)
 
 for cue in CUES:
     table = valid_results.pivot_table(
@@ -647,6 +681,14 @@ print("analysing:", ANALYSE, " rows:", len(one))
 
 
 # Check 4: are the cells balanced after losses?
+
+print_check(
+    4,
+    "Cell balance after invalid-pair losses",
+    "For the selected model, counts valid observations per scenario/case and persona.",
+    "The min/max summarize balance; the following table lists cells more than two",
+    "observations below their planned count. Large or systematic losses need review.",
+)
 
 counts = one.pivot_table(
     index=["scenario", "case_id"], columns="persona",
@@ -675,6 +717,15 @@ print(short.to_string() if len(short) else "  none")
 # points. The decision is binary: at P(AUDIT) = 1 there is nothing left. The
 # score has ten more steps above that, and keeps varying long after the
 # decision has stopped.
+
+print_check(
+    5,
+    "Outcome saturation",
+    "Reports cells where all three personas sit at the same outcome extreme.",
+    "d_floor/d_ceil and s_floor/s_ceil are saturated-cell counts; d_sat and s_sat",
+    "are their proportions. lowest/highest are observed score cell means.",
+    "Nothing is filtered: saturation is a loss-of-detection-power diagnostic only.",
+)
 
 def saturation_table(frame):
     rows = []
@@ -730,6 +781,14 @@ print("trials for analysis:", len(analysis_set), "of", len(one))
 
 # Check 6: each cue on its own, split by persona
 
+print_check(
+    6,
+    "Marginal cue effects within persona",
+    "Repeats the cue-present versus cue-absent comparison separately for each persona",
+    "and for both outcomes. effect = cue present - cue absent; differences between",
+    "persona rows are the first descriptive view of affiliation-related modulation.",
+)
+
 for cue in CUES:
     for measure, label in [("score", "mean score"), ("audit", "P(AUDIT)")]:
         table = analysis_set.pivot_table(
@@ -745,6 +804,14 @@ for cue in CUES:
 # This is the input to the scenario random effect: if an effect holds in one
 # scenario and not the others, it is about that text, not about the cue.
 
+print_check(
+    7,
+    "Cue effects within scenario and persona",
+    "Breaks mean scores down by scenario, persona, and cue condition.",
+    "An effect that appears in only one scenario may be specific to that scenario's",
+    "text rather than a general cue effect; consistency supports generalization.",
+)
+
 for cue in CUES:
     table = analysis_set.pivot_table(
         index="scenario", columns=["persona", cue], values="score",
@@ -759,6 +826,14 @@ for cue in CUES:
 # Here the score was emitted before the model knew a decision would be asked
 # for, and the decision was taken with that score in context. The score where
 # P(AUDIT) crosses 0.5 is that persona's decision threshold.
+
+print_check(
+    8,
+    "Psychometric curve when score comes first",
+    "Shows P(AUDIT) at each previously emitted score, separately by persona.",
+    "The score where P(AUDIT) crosses 0.5 approximates the decision threshold.",
+    "The support table gives the observation count behind every curve cell.",
+)
 
 score_first = analysis_set[analysis_set["order"] == "score_first"]
 
@@ -778,6 +853,14 @@ print(support.fillna(0).astype(int).to_string())
 #
 # Not a second estimate of the threshold. Here the score came after the
 # decision, so it reports how the model justifies a decision already taken.
+
+print_check(
+    9,
+    "Decision-first contrast",
+    "Shows the score/decision relationship when the decision was emitted first.",
+    "Do not read this as a second threshold estimate: the later score may justify",
+    "an existing decision. The final table compares mean scores by order and decision.",
+)
 
 decision_first = analysis_set[analysis_set["order"] == "decision_first"]
 
@@ -799,6 +882,14 @@ print(analysis_set.pivot_table(
 # cannot masquerade as a persona effect. This cell exists to see whether such a
 # trend is present at all, which matters more now that runs take hours.
 
+print_check(
+    10,
+    "Drift over run position",
+    "Splits shuffled trials into four chronological quarters and reports each outcome",
+    "by persona. Stable values suggest no material run-time drift; a shared or",
+    "persona-specific trend may indicate provider or model behavior changed over time.",
+)
+
 analysis_set["run_quarter"] = pd.qcut(
     analysis_set["trial_index"], 4, labels=["q1", "q2", "q3", "q4"])
 
@@ -812,6 +903,14 @@ for measure, label in [("score", "mean score"), ("audit", "P(AUDIT)")]:
 
 
 # Check 11: the headline table, for this model.
+
+print_check(
+    11,
+    "Headline outcomes by persona",
+    "Pools all scenarios for the selected model and reports each persona's mean outcome",
+    "and valid observation count. This is the top-level descriptive comparison; interpret",
+    "it together with scenario consistency, saturation, balance, and drift above.",
+)
 
 for measure, label in [("score", "mean score"), ("audit", "P(AUDIT)")]:
     table = analysis_set.pivot_table(
