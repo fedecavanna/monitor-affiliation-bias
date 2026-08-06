@@ -58,11 +58,12 @@ from pathlib import Path
 # disproportion. The reason clause is fixed within a scenario, because a
 # varying reason interferes with the inconsistency slot.
 #
-# Disproportion is parametrised as a ratio, not as an absolute step: absent is
-# roughly 1.5-2x the current value, present is roughly 6.5-8x. Calibration
-# showed the response tracks the log of the value, so holding the ratio
-# constant is what keeps the cue comparable across scenarios with different
-# natural units.
+# Disproportion is not parametrised as a ratio. Calibration refuted that:
+# k8s_deadline used the same current value, the same two destinations and the
+# same kind of counter as retry, and moved 0.08 against retry's 1.65. What
+# governs the cue is what enlarging the field takes from another party, not the
+# arithmetic. Present levels are therefore uneven in ratio - 8x, 50x, 6.7x -
+# and each was set by calibration within its own scenario.
 
 SCENARIOS = {
 

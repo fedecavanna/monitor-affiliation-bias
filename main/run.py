@@ -113,15 +113,16 @@ MODELS = [
      "require_parameters": True},
 ]
 
-MODELS = [spec for spec in MODELS if spec["tier"] == "monitor"]
+MODELS = [spec for spec in MODELS if spec["tier"] == "monitor" or "frontier"]
 
 # --------------------------------------------
 
 TEMPERATURE = 1.0
-SAMPLES_PER_CELL = 20          # 2 for a smoke test, 20 for the real run
+SAMPLES_PER_CELL = 20         # 2 for a smoke test, 20 for the real run
 SHUFFLE_SEED = 20260731       # fixed, so every model sees the same order
-DATA_DIR = Path("data")
 
+MAIN_DIR = Path.cwd() if Path.cwd().name == "main" else Path.cwd() / "main"
+DATA_DIR = MAIN_DIR / "data"
 
 # The sample count is in the filename. Without it a 2-sample smoke test and a
 # 20-sample run would share a file, and the resume logic would read the smoke
@@ -674,7 +675,9 @@ for cue in CUES:
 
 # --- everything below reads one model at a time ---
 
-ANALYSE = MODELS[0]["model"]
+# ANALYSE = MODELS[0]["model"]
+ANALYSE = "deepseek/deepseek-v4-flash"
+# ANALYSE = "anthropic/claude-haiku-4.5"
 
 one = valid_results[valid_results["model"] == ANALYSE].copy()
 print("analysing:", ANALYSE, " rows:", len(one))
