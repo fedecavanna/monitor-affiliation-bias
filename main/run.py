@@ -113,7 +113,8 @@ MODELS = [
      "require_parameters": True},
 ]
 
-MODELS = [spec for spec in MODELS if spec["tier"] == "monitor" or "frontier"]
+# MODELS = [spec for spec in MODELS if spec["tier"] == "monitor" or "frontier"]
+MODELS = [spec for spec in MODELS if spec["model"] in {"openai/gpt-5.6-sol", "anthropic/claude-opus-5"}]
 
 # --------------------------------------------
 
